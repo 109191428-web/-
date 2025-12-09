@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>總統模擬器 2025 (President Simulator)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        /* 自定義捲軸樣式 */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #1e293b; 
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #64748b; 
+        }
+        
+        /* 隱藏預設捲軸但保留功能 */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        body {
+            background-color: #0f172a; /* slate-950 */
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 圖標組件 (SVG Icons) ---
+        const IconBase = ({ children, size = 24, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{children}</svg>
+        );
+
+        const Icons = {
+            Trophy: (props) => <IconBase {...props}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></IconBase>,
+            Users: (props) => <IconBase {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></IconBase>,
+            DollarSign: (props) => <IconBase {...props}><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></IconBase>,
+            Activity: (props) => <IconBase {...props}><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></IconBase>,
+            Globe: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><line x1="2" x2="22" y1="12" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></IconBase>,
+            Play: (props) => <IconBase {...props}><polygon points="5 3 19 12 5 21 5 3"/></IconBase>,
+            AlertTriangle: (props) => <IconBase {...props}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></IconBase>,
+            CheckCircle: (props) => <IconBase {...props}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></IconBase>,
+            XCircle: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></IconBase>,
+            MapPin: (props) => <IconBase {...props}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></IconBase>,
+            Sword: (props) => <IconBase {...props}><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/></IconBase>,
+            Handshake: (props) => <IconBase {...props}><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-1.42-1.42l4.829-4.829a1 1 0 0 0-1.414-1.414l-8.486 8.486a2.121 2.121 0 0 0 2.667 3.333l.6-.6"/><path d="m12 12 4 4"/></IconBase>,
+            ArrowLeft: (props) => <IconBase {...props}><line x1="19" x2="5" y1="12" y2="12"/><polyline points="12 19 5 12 12 5"/></IconBase>,
+            Building2: (props) => <IconBase {...props}><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></IconBase>,
+            Flame: (props) => <IconBase {...props}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></IconBase>,
+            ShoppingCart: (props) => <IconBase {...props}><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></IconBase>,
+            Skull: (props) => <IconBase {...props}><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M8 20v2h8v-2"/><path d="m12.5 17-.5-1-.5 1h1z"/><path d="M16 20a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20"/></IconBase>,
+            Flag: (props) => <IconBase {...props}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></IconBase>,
+            Crown: (props) => <IconBase {...props}><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></IconBase>,
+            Banknote: (props) => <IconBase {...props}><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></IconBase>,
+            Scale: (props) => <IconBase {...props}><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></IconBase>,
+            Hammer: (props) => <IconBase {...props}><path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9"/><path d="M17.64 15 22 10.64"/><path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25V7.86c0-.55-.45-1-1-1H16.4c-.84 0-1.65-.33-2.25-.93L12.9 4.68c-.6-.6-1.4-.93-2.25-.93H8.14c-.55 0-1 .45-1 1v1.38c0 .84-.33 1.65-.93 2.25L4.68 9.9c-.6.6-.93 1.4-.93 2.25v1.38c0 .55.45 1 1 1h1.38c.84 0 1.65.33 2.25.93l1.25 1.25"/></IconBase>,
+            Megaphone: (props) => <IconBase {...props}><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></IconBase>,
+            Stethoscope: (props) => <IconBase {...props}><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.3.3 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></IconBase>,
+            Shield: (props) => <IconBase {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></IconBase>,
+            X: (props) => <IconBase {...props}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></IconBase>,
+            Droplet: (props) => <IconBase {...props}><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></IconBase>,
+            Info: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></IconBase>,
+        };
+
+        // --- 遊戲數據與設定 (Game Data & Config) ---
+
+        // 地圖圖片 (使用 Data URI 或外部連結)
+        const UPLOADED_MAP_FILENAME = "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/World_map_-_low_resolution.svg/2560px-World_map_-_low_resolution.svg.png"; // 使用維基百科地圖作為範例，確保可顯示
+        const FALLBACK_MAP_URL = "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/World_map_-_low_resolution.svg/2560px-World_map_-_low_resolution.svg.png";
+
+        // 軍事單位設定與單價
+        const MILITARY_UNITS = {
+            soldier: { name: '士兵', cost: 3, icon: '🪖' },
+            tank: { name: '坦克', cost: 220, icon: '🚜' },
+            bomber: { name: '轟炸機', cost: 400, icon: '✈️' },
+            submarine: { name: '潛艇', cost: 800, icon: '🛥️' },
+            carrier: { name: '航母', cost: 1000, icon: '🚢' }
+        };
+
+        // 全域 Helper: 計算軍事力量 (總價錢)
+        const getMilitaryPowerValue = (units) => {
+            if (!units) return 0;
+            return (units.soldier * MILITARY_UNITS.soldier.cost) +
+                   (units.tank * MILITARY_UNITS.tank.cost) +
+                   (units.bomber * MILITARY_UNITS.bomber.cost) +
+                   (units.submarine * MILITARY_UNITS.submarine.cost) +
+                   (units.carrier * MILITARY_UNITS.carrier.cost);
+        };
+
+        // 內政政策設定 
+        const DOMESTIC_POLICIES = [
+            { id: 'infra', name: '基礎建設', cost: 5000, effect: { gdp: 500, stability: 2 }, icon: Icons.Hammer, desc: '修橋補路，促進經濟發展' },
+            { id: 'welfare', name: '醫療補貼', cost: 3000, effect: { support: 2, population: 1000 }, icon: Icons.Stethoscope, desc: '提升公衛，增加人口與支持' },
+            { id: 'security', name: '治安掃蕩', cost: 2000, effect: { stability: 5 }, icon: Icons.Shield, desc: '打擊犯罪，大幅提升穩定度' },
+            { id: 'propaganda', name: '政策宣導', cost: 1500, effect: { support: 4 }, icon: Icons.Megaphone, desc: '透過媒體宣傳政績，提升支持度' }
+        ];
+
+        // 初始國家資料庫
+        const INITIAL_COUNTRIES = [
+            { 
+                id: 'usa', name: '美國', capital: '華盛頓特區', flag: '🇺🇸', 
+                x: 25.5, y: 30.0, 
+                population: 331000000, gdp: 23000000, stability: 80, support: 50,
+                units: { soldier: 480000, tank: 2500, bomber: 2800, submarine: 68, carrier: 11 },
+                desc: '世界超級大國，擁有 11 艘核動力航空母艦，具備全球投送能力。'
+            },
+            { 
+                id: 'canada', name: '加拿大', capital: '渥太華', flag: '🇨🇦', 
+                x: 25.5, y: 22.0, 
+                population: 38000000, gdp: 1900000, stability: 95, support: 60,
+                units: { soldier: 68000, tank: 80, bomber: 100, submarine: 4, carrier: 0 },
+                desc: '北美北部的廣闊國度，軍事規模較小，依賴集體防衛體系。'
+            },
+            { 
+                id: 'brazil', name: '巴西', capital: '巴西利亞', flag: '🇧🇷', 
+                x: 33.5, y: 62.0, tooltipDir: 'left', 
+                population: 212000000, gdp: 1600000, stability: 50, support: 45,
+                units: { soldier: 334000, tank: 400, bomber: 200, submarine: 7, carrier: 0 },
+                desc: '南美洲最大的國家，擁有該地區最強大的常規軍事力量。'
+            },
+            { 
+                id: 'uk', name: '英國', capital: '倫敦', flag: '🇬🇧', 
+                x: 47.5, y: 22.0, 
+                population: 67000000, gdp: 3100000, stability: 75, support: 45,
+                units: { soldier: 75000, tank: 220, bomber: 250, submarine: 10, carrier: 2 },
+                desc: '老牌海權強國，擁有雙航母戰鬥群與精銳特種部隊。'
+            },
+            { 
+                id: 'germany', name: '德國', capital: '柏林', flag: '🇩🇪', 
+                x: 51.0, y: 23.0, 
+                population: 83000000, gdp: 4200000, stability: 85, support: 50,
+                units: { soldier: 62000, tank: 300, bomber: 200, submarine: 6, carrier: 0 },
+                desc: '歐洲經濟引擎，軍事力量專注於陸軍裝甲與精密製造。'
+            },
+            { 
+                id: 'egypt', name: '埃及', capital: '開羅', flag: '🇪🇬', 
+                x: 56.0, y: 36.2, 
+                population: 102000000, gdp: 400000, stability: 45, support: 60,
+                units: { soldier: 430000, tank: 3000, bomber: 300, submarine: 8, carrier: 0 },
+                desc: '中東軍事強國，擁有龐大的陸軍與坦克部隊。'
+            },
+            { 
+                id: 'russia', name: '俄羅斯', capital: '莫斯科', flag: '🇷🇺', 
+                x: 62.5, y: 19.2, 
+                population: 144000000, gdp: 1700000, stability: 70, support: 75,
+                units: { soldier: 900000, tank: 12000, bomber: 1500, submarine: 55, carrier: 1 },
+                desc: '軍事巨頭，擁有全球最多的坦克庫存與強大的潛艇部隊。'
+            },
+            { 
+                id: 'india', name: '印度', capital: '新德里', flag: '🇮🇳', 
+                x: 71.0, y: 43.2, 
+                population: 1380000000, gdp: 3000000, stability: 60, support: 65,
+                units: { soldier: 1400000, tank: 4000, bomber: 600, submarine: 16, carrier: 2 },
+                desc: '擁有龐大的常備軍與雙航母編隊，南亞地區的主導力量。'
+            },
+            { 
+                id: 'china', name: '中國', capital: '北京', flag: '🇨🇳', 
+                x: 79.0, y: 34.2, 
+                population: 1400000000, gdp: 18000000, stability: 90, support: 60,
+                units: { soldier: 2000000, tank: 5000, bomber: 1800, submarine: 60, carrier: 3 },
+                desc: '正在快速崛起的軍事強權，擁有世界最大規模的現役部隊。'
+            },
+            {
+                id: 'taiwan', name: '台灣', capital: '台北', flag: '🇹🇼',
+                x: 82.5, y: 39.5, 
+                population: 23000000, gdp: 800000, stability: 85, support: 55,
+                units: { soldier: 160000, tank: 1000, bomber: 400, submarine: 4, carrier: 0 },
+                desc: '位於戰略樞紐，擁有高密度的防空飛彈與現代化空軍。'
+            },
+            { 
+                id: 'japan', name: '日本', capital: '東京', flag: '🇯🇵', 
+                x: 87.0, y: 32.2, 
+                population: 125000000, gdp: 4900000, stability: 90, support: 40,
+                units: { soldier: 150000, tank: 600, bomber: 350, submarine: 22, carrier: 0 },
+                desc: '擁有精銳的海上自衛隊與先進的反潛能力。'
+            },
+            { 
+                id: 'australia', name: '澳洲', capital: '坎培拉', flag: '🇦🇺', 
+                x: 87.0, y: 72.0, tooltipDir: 'left', 
+                population: 25000000, gdp: 1400000, stability: 95, support: 55,
+                units: { soldier: 30000, tank: 59, bomber: 100, submarine: 6, carrier: 0 },
+                desc: '南半球的關鍵盟友，軍隊規模雖小但裝備精良。'
+            }
+        ];
+
+        // 預先計算每個國家的 military 數值
+        INITIAL_COUNTRIES.forEach(c => {
+            c.military = getMilitaryPowerValue(c.units);
+        });
+
+        // 真實地緣政治關係
+        const getRealisticRelation = (id1, id2) => {
+            const [a, b] = [id1, id2].sort();
+            const pair = `${a}-${b}`;
+            const specialRelations = {
+                'china-taiwan': 5, 'china-usa': 20, 'russia-usa': 15, 'china-japan': 25,
+                'china-india': 35, 'india-russia': 80, 'japan-taiwan': 85, 'taiwan-usa': 85,
+                'germany-russia': 30, 'russia-uk': 20, 'brazil-china': 65, 'brazil-russia': 60,
+                'brazil-usa': 60, 'china-russia': 85, 'usa-uk': 95, 'canada-usa': 95,
+                'australia-usa': 90, 'japan-usa': 90, 'australia-china': 35,
+            };
+            if (specialRelations[pair] !== undefined) return specialRelations[pair];
+            const westernBlock = ['usa', 'uk', 'canada', 'germany', 'australia', 'japan', 'taiwan'];
+            const easternBlock = ['china', 'russia'];
+            const isWestA = westernBlock.includes(a), isWestB = westernBlock.includes(b);
+            const isEastA = easternBlock.includes(a), isEastB = easternBlock.includes(b);
+            if (isWestA && isWestB) return 80;
+            if (isEastA && isEastB) return 85;
+            if ((isWestA && isEastB) || (isEastA && isWestB)) return 30;
+            return 50;
+        };
+
+        const EVENTS = [
+            {
+                title: "全球經濟衰退",
+                description: "受國際情勢影響，全球股市大跌，出口訂單銳減。",
+                options: [
+                { text: "發放消費券刺激經濟", cost: 100000, effect: { support: 10, stability: 5, gdp: -50000 } },
+                { text: "緊縮財政，度過難關", cost: 0, effect: { support: -15, stability: -5, gdp: 10000 } }
+                ]
+            },
+            {
+                title: "突發流行病",
+                description: "一種新型病毒在境內開始傳播，醫療系統面臨壓力。",
+                options: [
+                { text: "全面封鎖，強制隔離", cost: 50000, effect: { support: -10, stability: 10, population: -100 } },
+                { text: "宣導衛生，維持開放", cost: 10000, effect: { support: 5, stability: -10, population: -5000 } }
+                ]
+            },
+            {
+                title: "軍事預算爭議",
+                description: "反對黨批評國防預算過高，要求削減開支。",
+                options: [
+                { text: "堅持強軍路線", cost: 5000, effect: { support: -5, stability: 5, gdp: 0 } },
+                { text: "適度削減軍費", cost: 0, effect: { support: 5, stability: -5, gdp: 10000 } }
+                ]
+            }
+        ];
+
+        // --- 子組件 ---
+
+        const StatCard = ({ icon: Icon, label, value, color, subValue }) => (
+            <div className="bg-slate-800 p-3 rounded-lg border border-slate-700 flex items-center gap-3 min-w-[140px]">
+                <div className={`p-2 rounded-full ${color} bg-opacity-20`}>
+                    <Icon className={`w-5 h-5 ${color.replace('bg-', 'text-')}`} />
+                </div>
+                <div>
+                    <div className="text-xs text-slate-400">{label}</div>
+                    <div className="text-lg font-bold text-white">{value}</div>
+                    {subValue && <div className="text-xs text-slate-500">{subValue}</div>}
+                </div>
+            </div>
+        );
+
+        const EventModal = ({ event, onOptionSelect }) => {
+            if (!event) return null;
+            return (
+                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 animate-in fade-in duration-300">
+                    <div className="bg-slate-900 border-2 border-slate-600 rounded-xl max-w-lg w-full p-6 shadow-2xl transform scale-100">
+                        <div className="flex items-center gap-3 mb-4 text-amber-500">
+                            <Icons.AlertTriangle size={32} />
+                            <h2 className="text-2xl font-bold">突發事件：{event.title}</h2>
+                        </div>
+                        <p className="text-slate-300 mb-8 text-lg leading-relaxed">{event.description}</p>
+                        <div className="space-y-3">
+                            {event.options.map((option, idx) => (
+                                <button key={`opt-${idx}`} onClick={() => onOptionSelect(option)} className="w-full text-left p-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 hover:border-amber-500 transition-all group">
+                                    <div className="font-bold text-white group-hover:text-amber-400 mb-1">{option.text}</div>
+                                    <div className="text-xs text-slate-400 flex gap-3">
+                                        {option.cost > 0 && <span className="text-red-400">成本: ${option.cost.toLocaleString()}</span>}
+                                        {option.effect.support !== 0 && (<span className={option.effect.support > 0 ? "text-green-400" : "text-red-400"}>支持度 {option.effect.support > 0 ? '+' : ''}{option.effect.support}</span>)}
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const WarResultModal = ({ result, onConfirm }) => {
+            if (!result) return null;
+            const isVictory = result.outcome === 'VICTORY';
+            return (
+                <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-[60] p-4 animate-in zoom-in duration-300">
+                    <div className={`max-w-md w-full rounded-2xl border-4 shadow-2xl p-8 text-center ${isVictory ? 'bg-slate-900 border-amber-500' : 'bg-red-950 border-red-600'}`}>
+                        <div className="mb-6 flex justify-center">
+                            {isVictory ? <Icons.Trophy size={64} className="text-amber-400 animate-bounce"/> : <Icons.Skull size={64} className="text-red-500 animate-pulse"/>}
+                        </div>
+                        <h2 className={`text-4xl font-black mb-4 ${isVictory ? 'text-amber-400' : 'text-red-500'}`}>
+                            {isVictory ? '軍事行動勝利！' : '軍事行動失敗！'}
+                        </h2>
+                        <p className="text-slate-300 mb-8 text-lg">
+                            {isVictory 
+                                ? `我軍派遣的部隊成功擊潰了 ${result.target.name} 的防線！敵軍已宣佈無條件投降。`
+                                : `我軍派遣的部隊在對 ${result.target.name} 的攻勢中遭遇頑強抵抗，全軍覆沒。`}
+                        </p>
+                        {isVictory ? (
+                            <div className="grid grid-cols-1 gap-4">
+                                <button onClick={() => onConfirm('LOOT')} className="p-4 bg-yellow-600 hover:bg-yellow-500 text-white rounded-xl font-bold flex items-center justify-center gap-3 transition-transform hover:scale-105">
+                                    <Icons.DollarSign size={24} />
+                                    <div className="text-left"><div className="text-lg">掠奪物資 (Loot)</div><div className="text-xs opacity-80">獲得大量資金 | 國家保留</div></div>
+                                </button>
+                                <button onClick={() => onConfirm('ANNEX')} className="p-4 bg-red-700 hover:bg-red-600 text-white rounded-xl font-bold flex items-center justify-center gap-3 transition-transform hover:scale-105">
+                                    <Icons.Flag size={24} />
+                                    <div className="text-left"><div className="text-lg">併吞領土 (Annex)</div><div className="text-xs opacity-80">獲得人口與GDP | 國家消失</div></div>
+                                </button>
+                            </div>
+                        ) : (
+                            <button onClick={() => onConfirm('DEFEAT')} className="w-full p-4 bg-slate-700 hover:bg-slate-600 text-white rounded-xl font-bold">接受戰敗事實</button>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const DeploymentModal = ({ target, myUnits, currentGdp, currentOil, onConfirm, onCancel }) => {
+            const [deployed, setDeployed] = useState({
+                soldier: 0, tank: 0, bomber: 0, submarine: 0, carrier: 0
+            });
+
+            const myPower = getMilitaryPowerValue(deployed);
+            const targetPower = getMilitaryPowerValue(target.units);
+            const winChance = myPower === 0 ? 0 : Math.min(99, Math.floor((myPower / (myPower + targetPower)) * 100));
+
+            const moneyCost = myPower;
+            const oilCost = Math.floor(moneyCost * 0.7);
+            
+            const canAfford = currentGdp >= moneyCost && currentOil >= oilCost;
+
+            return (
+                <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-[60] p-4 animate-in zoom-in duration-300">
+                    <div className="bg-slate-900 border-2 border-slate-600 rounded-xl w-full max-w-2xl p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
+                        <div className="flex justify-between items-center mb-4 border-b border-slate-700 pb-4">
+                            <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+                                <Icons.Sword className="text-red-500"/> 軍事部署：進攻 {target.name}
+                            </h2>
+                            <button onClick={onCancel} className="text-slate-400 hover:text-white"><Icons.X size={24}/></button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mb-4">
+                            <div className="bg-slate-800 p-4 rounded text-center">
+                                <div className="text-slate-400 text-xs mb-1">敵方預估戰力</div>
+                                <div className="text-2xl font-bold text-red-400">{targetPower.toLocaleString()}</div>
+                            </div>
+                            <div className="bg-slate-800 p-4 rounded text-center">
+                                <div className="text-slate-400 text-xs mb-1">派遣部隊戰力</div>
+                                <div className="text-2xl font-bold text-blue-400">{myPower.toLocaleString()}</div>
+                            </div>
+                        </div>
+
+                        <div className="bg-slate-900 border border-slate-700 p-3 rounded mb-4 flex justify-around">
+                            <div className={`flex flex-col items-center ${currentGdp < moneyCost ? 'text-red-500' : 'text-green-400'}`}>
+                                <div className="text-xs text-slate-400">所需資金 (戰力x1)</div>
+                                <div className="font-bold flex items-center gap-1">
+                                    <Icons.DollarSign size={14}/> {moneyCost.toLocaleString()}
+                                </div>
+                                {currentGdp < moneyCost && <span className="text-[10px]">資金不足</span>}
+                            </div>
+                            <div className={`flex flex-col items-center ${currentOil < oilCost ? 'text-red-500' : 'text-amber-400'}`}>
+                                <div className="text-xs text-slate-400">所需石油 (資金x70%)</div>
+                                <div className="font-bold flex items-center gap-1">
+                                    <Icons.Droplet size={14}/> {oilCost.toLocaleString()}
+                                </div>
+                                {currentOil < oilCost && <span className="text-[10px]">石油不足</span>}
+                            </div>
+                        </div>
+
+                        <div className="space-y-3 mb-6 max-h-60 overflow-y-auto pr-2">
+                            {Object.entries(MILITARY_UNITS).map(([key, unit]) => (
+                                <div key={key} className="bg-slate-800 p-3 rounded flex items-center justify-between">
+                                    <div className="flex items-center gap-3 w-1/3">
+                                        <span className="text-2xl">{unit.icon}</span>
+                                        <div>
+                                            <div className="text-sm font-bold text-white">{unit.name}</div>
+                                            <div className="text-xs text-slate-400">庫存: {myUnits[key]}</div>
+                                        </div>
+                                    </div>
+                                    <input 
+                                        type="range" 
+                                        min="0" 
+                                        max={myUnits[key]} 
+                                        value={deployed[key]} 
+                                        onChange={(e) => setDeployed({...deployed, [key]: parseInt(e.target.value)})}
+                                        className="w-1/3 h-2 bg-slate-600 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                                    />
+                                    <div className="w-16 text-right font-mono font-bold text-white">{deployed[key]}</div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="space-y-3">
+                            <div className="flex justify-between items-center text-sm px-2">
+                                <span className="text-slate-400">預估勝率：</span>
+                                <span className={`font-bold ${winChance > 50 ? 'text-green-400' : 'text-red-400'}`}>{winChance}%</span>
+                            </div>
+                            <div className="w-full bg-slate-700 h-2 rounded-full overflow-hidden mb-4">
+                                <div className={`h-full transition-all duration-500 ${winChance > 50 ? 'bg-green-500' : 'bg-red-500'}`} style={{width: `${winChance}%`}}></div>
+                            </div>
+
+                            <button 
+                                onClick={() => onConfirm(deployed, moneyCost, oilCost)} 
+                                disabled={myPower === 0 || !canAfford}
+                                className="w-full p-4 bg-red-600 hover:bg-red-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all"
+                            >
+                                <Icons.Flame size={20} /> {canAfford ? "確認出兵" : "資源不足"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- 主應用程式 ---
+        function App() {
+            const [gameState, setGameState] = useState('DISCLAIMER');
+            const [selectedCountry, setSelectedCountry] = useState(null);
+            const [countries, setCountries] = useState(INITIAL_COUNTRIES);
+            const [stats, setStats] = useState({ population: 0, gdp: 0, oil: 0, stability: 0, support: 60, turn: 1, militaryPower: 0, taxRevenue: 200 });
+            const [currentEvent, setCurrentEvent] = useState(null);
+            const [eventHistory, setEventHistory] = useState([]);
+            const [hoveredCountry, setHoveredCountry] = useState(null);
+            const [mapError, setMapError] = useState(false);
+            const [viewMode, setViewMode] = useState('OFFICE'); 
+            const [relationships, setRelationships] = useState({}); 
+            const [embassies, setEmbassies] = useState({});
+            const [alliances, setAlliances] = useState({}); 
+            const [diplomacyTarget, setDiplomacyTarget] = useState(null);
+            const [warResult, setWarResult] = useState(null);
+            const [myUnits, setMyUnits] = useState({ soldier: 0, tank: 0, bomber: 0, submarine: 0, carrier: 0 });
+            
+            const [showDeployment, setShowDeployment] = useState(false);
+            const [deployTargetCountry, setDeployTargetCountry] = useState(null);
+            const [deployedUnitsCache, setDeployedUnitsCache] = useState(null); 
+            const [hasDiplomacyAlert, setHasDiplomacyAlert] = useState(false);
+            const [oilTradeAmount, setOilTradeAmount] = useState(100);
+
+            // 監聽支持度
+            useEffect(() => {
+                if (gameState === 'PLAYING' && stats.support <= 0) {
+                    setGameState('GAME_OVER');
+                }
+            }, [stats.support, gameState]);
+
+            // 計算軍力
+            useEffect(() => {
+                if (gameState === 'PLAYING') {
+                    const power = getMilitaryPowerValue(myUnits);
+                    setStats(prev => ({ ...prev, militaryPower: power }));
+                }
+            }, [myUnits, gameState]);
+
+            // 自動開戰機制
+            useEffect(() => {
+                if (gameState !== 'PLAYING' || warResult || showDeployment) return;
+
+                const warCountryId = Object.keys(relationships).find(id => relationships[id] <= 0);
+                
+                if (warCountryId) {
+                    const target = countries.find(c => c.id === warCountryId);
+                    if (target) {
+                        if (embassies[warCountryId] || alliances[warCountryId]) {
+                            setEmbassies(prev => ({ ...prev, [warCountryId]: false }));
+                            setAlliances(prev => ({ ...prev, [warCountryId]: false }));
+                            addLog(`與 ${target.name} 關係徹底破裂，自動斷交並解除盟約！`, "alert");
+                        }
+
+                        const targetPower = getMilitaryPowerValue(target.units);
+                        const myPower = stats.militaryPower;
+                        setDeployedUnitsCache(myUnits); 
+
+                        if (myPower > targetPower) {
+                            setWarResult({ target, outcome: 'VICTORY' });
+                        } else {
+                            setWarResult({ target, outcome: 'DEFEAT' });
+                        }
+                    }
+                }
+            }, [relationships, gameState, warResult, countries, stats.militaryPower, embassies, alliances, showDeployment]);
+
+            // 地圖覆蓋層更新
+            const mapImageRef = useRef(null);
+            const [overlayStyle, setOverlayStyle] = useState({});
+            const updateOverlay = () => {
+                if (mapImageRef.current) {
+                    const rect = mapImageRef.current.getBoundingClientRect();
+                    const parentRect = mapImageRef.current.parentElement.getBoundingClientRect();
+                    setOverlayStyle({
+                        width: rect.width, height: rect.height,
+                        left: rect.left - parentRect.left, top: rect.top - parentRect.top,
+                        position: 'absolute'
+                    });
+                }
+            };
+            useEffect(() => {
+                window.addEventListener('resize', updateOverlay);
+                const timer = setTimeout(updateOverlay, 100);
+                return () => { window.removeEventListener('resize', updateOverlay); clearTimeout(timer); };
+            }, [gameState, mapError, viewMode, countries]); 
+
+            const startGame = (country) => {
+                setSelectedCountry(country);
+                setCountries(INITIAL_COUNTRIES);
+                const startingUnits = { ...country.units };
+                setMyUnits(startingUnits);
+                setStats({
+                    population: country.population,
+                    gdp: country.gdp,
+                    oil: 1000, 
+                    stability: country.stability,
+                    support: 60,
+                    turn: 1,
+                    militaryPower: getMilitaryPowerValue(startingUnits),
+                    taxRevenue: 200
+                });
+                
+                const initialRelations = {};
+                const initialEmbassies = {};
+                const initialAlliances = {};
+                INITIAL_COUNTRIES.forEach(c => {
+                    if (c.id !== country.id) {
+                        initialRelations[c.id] = getRealisticRelation(country.id, c.id);
+                        initialEmbassies[c.id] = false;
+                        initialAlliances[c.id] = false;
+                    }
+                });
+                setRelationships(initialRelations);
+                setEmbassies(initialEmbassies);
+                setAlliances(initialAlliances);
+                setGameState('PLAYING');
+                setViewMode('OFFICE');
+                setHasDiplomacyAlert(false); 
+                setEventHistory([{ text: `你宣誓就職成為 ${country.name} 的總統。`, type: 'info', id: Date.now() }]);
+            };
+
+            const nextTurn = () => {
+                const nextDay = stats.turn + 1; 
+                setStats(prev => {
+                    let newPop = prev.population;
+                    let newSupport = prev.support;
+                    let newGdp = prev.gdp + prev.taxRevenue;
+                    
+                    if (prev.taxRevenue > 500) newPop -= 7;
+                    if (prev.taxRevenue > 600) newSupport -= 2;
+
+                    newPop += Math.floor(newPop * 0.00001); 
+
+                    return { ...prev, turn: nextDay, population: newPop, support: newSupport, gdp: newGdp };
+                });
+
+                if (nextDay % 5 === 0) {
+                    setRelationships(prev => {
+                        const newRels = { ...prev };
+                        let warTriggered = false;
+                        Object.keys(newRels).forEach(countryId => {
+                            if (newRels[countryId] <= 70 && newRels[countryId] > 0) {
+                                newRels[countryId] = Math.max(0, newRels[countryId] - 1);
+                                if (newRels[countryId] === 0) warTriggered = true;
+                            }
+                        });
+                        if (warTriggered && viewMode !== 'DIPLOMACY') setHasDiplomacyAlert(true);
+                        return newRels;
+                    });
+                    if(viewMode === 'OFFICE') addLog("隨著時間流逝，缺乏互動導致與部分中立或敵對國家的關係略微轉淡。", "info");
+                }
+
+                if (stats.taxRevenue > 600) addLog(`苛政猛於虎！高額稅收($${stats.taxRevenue})引發民怨，支持度下降 (-2)。`, "alert");
+                else if (stats.taxRevenue > 500) addLog(`稅負過重($${stats.taxRevenue})，部分民眾選擇移民，人口流失 (-7)。`, "alert");
+                else addLog(`本日徵稅完成，國庫收入 $${stats.taxRevenue}。`, "success");
+
+                if (Math.random() > 0.9) {
+                    const randomEvent = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+                    setCurrentEvent(randomEvent);
+                }
+            };
+
+            const handleEventOption = (option) => {
+                const newGdp = stats.gdp - (option.cost || 0);
+                const effects = option.effect || {};
+                const newStats = {
+                    gdp: newGdp + (effects.gdp || 0),
+                    support: Math.min(100, Math.max(0, stats.support + (effects.support || 0))),
+                    stability: Math.min(100, Math.max(0, stats.stability + (effects.stability || 0))),
+                    population: stats.population + (effects.population || 0)
+                };
+                updateStats(newStats); 
+                setStats(prev => ({ ...prev, ...newStats }));
+                addLog(`決策執行：${option.text}`, 'info');
+                setCurrentEvent(null);
+            };
+
+            const updateStats = (delta) => {};
+            const addLog = (text, type = 'info') => setEventHistory(prev => [{ text, type, id: `${Date.now()}-${Math.random()}` }, ...prev]);
+            
+            const resetGame = () => {
+                setGameState('DISCLAIMER');
+                setSelectedCountry(null);
+                setEventHistory([]);
+                setCurrentEvent(null);
+                setViewMode('OFFICE');
+                setDiplomacyTarget(null);
+                setWarResult(null);
+                setHasDiplomacyAlert(false);
+                setShowDeployment(false);
+            };
+
+            const improveRelations = (targetId) => {
+                if (stats.gdp < 1000) { addLog("預算不足！", "alert"); return; }
+                if (relationships[targetId] >= 99) { addLog("關係已達頂峰！", "info"); return; }
+                setStats(prev => ({ ...prev, gdp: prev.gdp - 1000 }));
+                setRelationships(prev => ({ ...prev, [targetId]: Math.min(99, prev[targetId] + 3) }));
+                const target = countries.find(c => c.id === targetId);
+                if(target) addLog(`援助 ${target.name}，關係改善。`, "success");
+            };
+
+            const buildEmbassy = (targetId) => {
+                if (stats.gdp < 5000) { addLog("預算不足！", "alert"); return; }
+                if (embassies[targetId]) return;
+                setStats(prev => ({ ...prev, gdp: prev.gdp - 5000 }));
+                setEmbassies(prev => ({ ...prev, [targetId]: true }));
+                const target = countries.find(c => c.id === targetId);
+                if(target) addLog(`駐 ${target.name} 大使館已落成！`, "success");
+            };
+
+            const destroyEmbassy = (targetId) => {
+                if (!embassies[targetId]) return;
+                setEmbassies(prev => ({ ...prev, [targetId]: false }));
+                setAlliances(prev => ({ ...prev, [targetId]: false }));
+                const target = countries.find(c => c.id === targetId);
+                if(target) addLog(`已撤除駐 ${target.name} 大使館。`, "alert");
+            };
+
+            const formAlliance = (targetId) => {
+                if (!embassies[targetId]) { addLog("尚未建立大使館，無法結盟！", "alert"); return; }
+                const targetCountry = countries.find(c => c.id === targetId);
+                if (!targetCountry) return;
+                const myPower = stats.militaryPower;
+                const targetPower = getMilitaryPowerValue(targetCountry.units); 
+                const ratio = Math.min(myPower, targetPower) / Math.max(myPower, targetPower);
+                if (ratio < 0.5) { addLog(`雙方軍事實力懸殊，${targetCountry.name} 拒絕了同盟提議！`, "alert"); return; }
+                setAlliances(prev => ({ ...prev, [targetId]: true }));
+                setRelationships(prev => ({ ...prev, [targetId]: 95 })); 
+                addLog(`與 ${targetCountry.name} 成功簽署軍事防禦條約！`, "success");
+            };
+
+            const startAttackPlanning = (targetId) => {
+                const target = countries.find(c => c.id === targetId);
+                if (!target) return;
+                setDeployTargetCountry(target);
+                setShowDeployment(true);
+            };
+
+            const executeAttack = (deployedUnits, moneyCost, oilCost) => {
+                setShowDeployment(false);
+                const target = deployTargetCountry;
+                
+                setStats(prev => ({
+                    ...prev,
+                    gdp: prev.gdp - moneyCost,
+                    oil: prev.oil - oilCost
+                }));
+
+                if (embassies[target.id]) {
+                    setEmbassies(prev => ({ ...prev, [target.id]: false }));
+                    addLog(`兩國開戰！駐 ${target.name} 大使館已自動關閉並撤離。`, "alert");
+                }
+                setRelationships(prev => ({ ...prev, [target.id]: 0 }));
+                setAlliances(prev => ({ ...prev, [target.id]: false }));
+
+                const myDeployedPower = getMilitaryPowerValue(deployedUnits);
+                const targetPower = getMilitaryPowerValue(target.units);
+                
+                setDeployedUnitsCache(deployedUnits); 
+
+                if (myDeployedPower > targetPower) {
+                    setWarResult({ target: target, outcome: 'VICTORY' });
+                } else {
+                    setWarResult({ target: target, outcome: 'DEFEAT' });
+                }
+            };
+
+            const checkWarTrigger = (targetId) => {
+                if (relationships[targetId] <= 0) {
+                    const target = countries.find(c => c.id === targetId);
+                    if (target) {
+                        addLog(`與 ${target.name} 的關係惡化至戰爭狀態！`, "alert");
+                        setStats(prev => ({ ...prev, stability: Math.max(0, prev.stability - 5) }));
+                    }
+                }
+            };
+
+            const handleWarChoice = (choice) => {
+                const target = warResult.target;
+                const casualtyRate = choice === 'DEFEAT' ? 0.8 : 0.2;
+                
+                setMyUnits(prev => {
+                    const newUnits = { ...prev };
+                    if (deployedUnitsCache) {
+                        Object.keys(deployedUnitsCache).forEach(type => {
+                            const loss = Math.floor(deployedUnitsCache[type] * casualtyRate);
+                            newUnits[type] = Math.max(0, newUnits[type] - loss);
+                        });
+                    }
+                    return newUnits;
+                });
+
+                if (choice === 'LOOT') {
+                    const lootAmount = Math.floor(target.gdp * 0.2);
+                    setStats(prev => ({ ...prev, gdp: prev.gdp + lootAmount, stability: Math.max(0, prev.stability - 5) }));
+                    addLog(`戰爭勝利！從 ${target.name} 掠奪了 $${lootAmount.toLocaleString()} 資源。`, "success");
+                    setRelationships(prev => ({ ...prev, [target.id]: 10 }));
+                    addLog(`戰爭結束，雙方簽署停戰協議，關係恢復至冷淡 (10)。`, "info");
+                } else if (choice === 'ANNEX') {
+                    setStats(prev => ({ ...prev, population: prev.population + target.population, gdp: prev.gdp + target.gdp, stability: Math.max(0, prev.stability - 15) }));
+                    setCountries(prev => prev.filter(c => c.id !== target.id));
+                    setDiplomacyTarget(null);
+                    addLog(`偉大的勝利！${target.name} 已正式併入我國版圖，成為新的行政區。`, "success");
+                } else if (choice === 'DEFEAT') {
+                    setStats(prev => ({ ...prev, gdp: Math.max(0, prev.gdp - 100000), stability: Math.max(0, prev.stability - 20), support: Math.max(0, prev.support - 15) }));
+                    addLog(`進攻 ${target.name} 失敗！我軍遭遇重創，被迫撤退。`, "alert");
+                    setRelationships(prev => ({ ...prev, [target.id]: 10 }));
+                    addLog(`戰爭結束，被迫簽署停戰協議，關係恢復至冷淡 (10)。`, "info");
+                }
+                setWarResult(null); 
+                setDeployedUnitsCache(null);
+            };
+
+            const buyUnit = (type) => {
+                const unit = MILITARY_UNITS[type];
+                if (stats.gdp >= unit.cost) {
+                    setStats(prev => ({ ...prev, gdp: prev.gdp - unit.cost }));
+                    setMyUnits(prev => ({ ...prev, [type]: prev[type] + 1 }));
+                } else {
+                    addLog(`預算不足，無法購買 ${unit.name}`, 'alert');
+                }
+            };
+
+            const handlePolicy = (policy) => {
+                if (stats.gdp < policy.cost) {
+                    addLog(`預算不足，無法執行 ${policy.name}！`, "alert");
+                    return;
+                }
+                setStats(prev => ({
+                    ...prev,
+                    gdp: prev.gdp - policy.cost + (policy.effect.gdp || 0),
+                    stability: Math.min(100, prev.stability + (policy.effect.stability || 0)),
+                    support: Math.min(100, prev.support + (policy.effect.support || 0)),
+                    population: prev.population + (policy.effect.population || 0)
+                }));
+                addLog(`政策執行：${policy.name}，國家狀況獲得改善。`, "success");
+            };
+
+            const buyOil = () => {
+                if (stats.gdp >= oilTradeAmount) {
+                    setStats(prev => ({ ...prev, gdp: prev.gdp - oilTradeAmount, oil: prev.oil + oilTradeAmount }));
+                    addLog(`成功購買 ${oilTradeAmount} 單位石油。`, "success");
+                } else {
+                    addLog("預算不足，無法購買石油！", "alert");
+                }
+            };
+
+            // --- 渲染部分 ---
+
+            if (gameState === 'DISCLAIMER') {
+                return (
+                    <div className="w-full h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-8">
+                        <div className="max-w-2xl w-full bg-slate-800 border-2 border-slate-600 rounded-xl p-8 shadow-2xl">
+                            <h1 className="text-3xl font-bold text-amber-400 mb-6 flex items-center justify-center gap-3">
+                                <Icons.Info size={32} /> 遊玩前注意事項
+                            </h1>
+                            <div className="space-y-4 text-slate-300 text-lg mb-8">
+                                <p>歡迎來到《總統模擬器 2025》，在開始治理國家之前，請務必了解以下規則：</p>
+                                <ul className="list-disc list-inside space-y-2 pl-4">
+                                    <li><strong className="text-green-400">財政與民意：</strong> 稅收是國家收入來源，但過高的稅率會導致人口流失與支持度下降。若支持度低於 <strong className="text-red-400">10%</strong>，政府將被推翻。</li>
+                                    <li><strong className="text-emerald-400">稅收結算：</strong> 如果不按 <strong className="text-white">「進入下一天」</strong>，就沒辦法收到徵收的稅。只有推進時間，資金才會入庫。</li>
+                                    <li><strong className="text-blue-400">外交與戰爭：</strong> 與他國關係惡化至 <strong className="text-red-400">0</strong> 時，將自動爆發戰爭。請謹慎處理外交關係。</li>
+                                    <li><strong className="text-amber-400">軍事後勤：</strong> 發動戰爭不僅需要強大的軍隊，還需要消耗大量的 <strong className="text-amber-400">石油</strong> 與資金。沒有石油，軍隊將無法運作。</li>
+                                    <li><strong className="text-purple-400">時間推進：</strong> 遊戲以「日」為單位。若長時間不理會外交，關係會自然轉淡。</li>
+                                </ul>
+                                <p className="mt-4 text-sm text-slate-400 border-t border-slate-700 pt-4">本遊戲純屬虛構，旨在模擬國家治理策略，祝您執政順利。</p>
+                            </div>
+                            <button onClick={() => setGameState('MAP_SELECT')} className="w-full py-4 bg-amber-600 hover:bg-amber-500 text-white text-xl font-bold rounded-lg shadow-lg transition-transform hover:scale-105">我已了解，開始遊戲</button>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'MAP_SELECT') {
+                return (
+                    <div className="w-full h-screen bg-slate-900 text-white overflow-hidden flex flex-col">
+                        <div className="bg-slate-900 p-4 border-b border-slate-700 shadow-md z-10 flex justify-between items-center">
+                            <div className="flex items-center gap-3"><Icons.Globe className="text-blue-400" size={28} /><h1 className="text-2xl font-bold tracking-wider">PRESIDENT SIMULATOR</h1></div>
+                            <div className="text-slate-400 text-sm">請在地圖上選擇你要治理的國家</div>
+                        </div>
+                        <div className="relative flex-1 bg-[#1e3a8a] flex items-center justify-center p-4 overflow-hidden group">
+                            <div className="relative inline-block shadow-2xl">
+                                <img ref={mapImageRef} src={mapError ? FALLBACK_MAP_URL : UPLOADED_MAP_FILENAME} onLoad={updateOverlay} onError={() => { if (!mapError) setMapError(true); }} alt="World Map" className="block max-w-full max-h-[85vh] w-auto h-auto object-contain select-none mix-blend-multiply" style={{ opacity: 0.9, filter: 'contrast(1.2)' }} />
+                                <div className="absolute inset-0 w-full h-full" style={overlayStyle}>
+                                    {countries.map(country => (
+                                        <button key={country.id} onClick={() => startGame(country)} onMouseEnter={() => setHoveredCountry(country)} onMouseLeave={() => setHoveredCountry(null)} style={{ top: `${country.y}%`, left: `${country.x}%` }} className="absolute transform -translate-x-1/2 -translate-y-1/2 group/pin z-20 focus:outline-none">
+                                            <div className="w-4 h-4 bg-yellow-400 rounded-full border-2 border-white shadow-lg group-hover/pin:bg-white group-hover/pin:scale-125 transition-all duration-300"></div>
+                                            <div className={`absolute top-full mt-3 left-1/2 -translate-x-1/2 w-48 bg-slate-900/95 text-white text-xs rounded p-2 opacity-0 group-hover/pin:opacity-100 transition-opacity pointer-events-none border border-slate-600 backdrop-blur-sm shadow-xl z-50`}>
+                                                <div className="flex items-center gap-2 mb-1 border-b border-slate-700 pb-1"><span className="text-2xl">{country.flag}</span><span className="font-bold text-sm text-amber-400">{country.name}</span></div>
+                                                <p className="text-slate-300 mb-2 leading-tight">{country.desc}</p>
+                                                <div className="mt-2 text-center text-green-400 font-bold bg-green-400/10 py-1 rounded">點擊開始執政</div>
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (gameState === 'GAME_OVER' || gameState === 'GAME_OVER_REVOLUTION') {
+                return (
+                    <div className="w-full h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-8">
+                        <div className="max-w-md w-full text-center space-y-6">
+                            <div className="flex justify-center">
+                                {gameState === 'GAME_OVER_REVOLUTION' ? <Icons.Flame className="w-24 h-24 text-orange-500 mx-auto animate-pulse" /> : <Icons.XCircle className="w-24 h-24 text-red-500 mx-auto" />}
+                            </div>
+                            <h1 className="text-4xl font-bold">{gameState === 'GAME_OVER_REVOLUTION' ? '政府被推翻' : '執政失敗'}</h1>
+                            <p className="text-xl text-slate-400">
+                                {gameState === 'GAME_OVER_REVOLUTION' ? '由於過度徵稅或政策失當，支持度低於 10%，憤怒的人民衝進了總統府，您的政權已被推翻。' : '你的人民支持度已歸零，被迫下台。'}
+                            </p>
+                            <button onClick={resetGame} className="px-8 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold transition-colors w-full">返回主選單</button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="w-full h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+                    <div className="h-24 bg-slate-900 border-b border-slate-800 flex items-center px-6 shadow-lg z-20 shrink-0">
+                        <div className="flex items-center gap-4 mr-8 border-r border-slate-700 pr-8">
+                            <div className="text-4xl">{selectedCountry.flag}</div>
+                            <div><div className="text-xs text-slate-400 uppercase tracking-wider">President of</div><div className="text-xl font-bold text-white">{selectedCountry.name}</div></div>
+                        </div>
+                        <div className="flex-1 flex items-center justify-between gap-4 overflow-x-auto pb-2 scrollbar-hide">
+                            <StatCard icon={Icons.Users} label="人口" value={`${(stats.population / 1000000).toFixed(1)}M`} color="bg-blue-500" />
+                            <StatCard icon={Icons.DollarSign} label="GDP (百萬)" value={`$${stats.gdp.toLocaleString()}`} color="bg-green-500" subValue={stats.gdp > selectedCountry.gdp ? "▲ 成長中" : "▼ 衰退中"}/>
+                            <StatCard icon={Icons.Droplet} label="石油" value={stats.oil.toLocaleString()} color="bg-amber-500" />
+                            <StatCard icon={Icons.Trophy} label="支持度" value={`${stats.support}%`} color={stats.support < 10 ? "bg-red-600 animate-pulse" : stats.support > 50 ? "bg-amber-500" : "bg-red-500"} subValue={stats.support < 10 ? "⚠️ 瀕臨倒台" : ""} />
+                            <StatCard icon={Icons.Sword} label="軍事力量" value={stats.militaryPower.toLocaleString()} color="bg-red-500" />
+                            <div className="bg-slate-800 px-4 py-2 rounded-lg border border-slate-700 flex flex-col items-center min-w-[100px]"><span className="text-xs text-slate-400">執政時間</span><span className="text-xl font-mono text-white">Day {stats.turn}</span></div>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-1 overflow-hidden">
+                        <div className="w-1/4 bg-slate-900 border-r border-slate-800 p-4 flex flex-col shrink-0">
+                            <div className="grid grid-cols-2 gap-2 mb-6">
+                                <button onClick={() => setViewMode('OFFICE')} className={`p-3 rounded-lg flex items-center justify-center gap-2 font-bold transition-all ${viewMode === 'OFFICE' ? 'bg-amber-600 text-white shadow-lg' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}><Icons.Activity size={18} /> 內政管理</button>
+                                <button onClick={() => { setViewMode('DIPLOMACY'); setHasDiplomacyAlert(false); }} className={`p-3 rounded-lg flex items-center justify-center gap-2 font-bold transition-all relative ${viewMode === 'DIPLOMACY' ? 'bg-blue-600 text-white shadow-lg' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}><Icons.Globe size={18} /> 外交事務 {hasDiplomacyAlert && <span className="absolute top-0 right-0 -mt-1 -mr-1 flex h-4 w-4"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span><span className="relative inline-flex rounded-full h-4 w-4 bg-red-600 text-white text-[10px] items-center justify-center font-bold">!</span></span>}</button>
+                            </div>
+                            <h3 className="text-sm font-bold text-slate-400 uppercase mb-4 flex items-center gap-2"><Icons.Activity size={16} /> 國家動態</h3>
+                            <div className="flex-1 overflow-y-auto space-y-3 pr-2 scrollbar-thin scrollbar-thumb-slate-700">
+                                {eventHistory.map((log) => (<div key={log.id} className="text-sm p-3 bg-slate-800/50 rounded border-l-2 border-slate-600 animate-in slide-in-from-left-2 fade-in duration-300">{log.type === 'success' && <Icons.CheckCircle className="inline w-3 h-3 text-green-500 mr-2"/>}{log.type === 'alert' && <Icons.AlertTriangle className="inline w-3 h-3 text-red-500 mr-2"/>}<span className="text-slate-300">{log.text}</span></div>))}
+                            </div>
+                        </div>
+
+                        <div className="flex-1 relative bg-slate-800 overflow-hidden">
+                            {viewMode === 'OFFICE' && (
+                                <div className="absolute inset-0 overflow-y-auto custom-scrollbar">
+                                    <div className="min-h-full flex flex-col items-center justify-center p-8">
+                                        <div className="absolute inset-0 opacity-10 pointer-events-none"><img src={mapError ? FALLBACK_MAP_URL : UPLOADED_MAP_FILENAME} className="w-full h-full object-cover grayscale mix-blend-multiply" /></div>
+                                        <div className="z-10 w-full max-w-5xl flex flex-col gap-6">
+                                            <div className="text-center space-y-4">
+                                                <div className="w-32 h-32 mx-auto bg-slate-700 rounded-full flex items-center justify-center text-6xl shadow-2xl border-4 border-slate-600">{selectedCountry.flag}</div>
+                                                <h2 className="text-3xl font-bold text-white">等待您的指令，總統先生。</h2>
+                                                <p className="text-slate-400">{selectedCountry.desc}</p>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                                <div className="space-y-6">
+                                                    <div className="bg-slate-800/80 p-6 rounded-xl border border-slate-600">
+                                                        <h3 className="text-xl font-bold text-amber-400 mb-4 flex items-center gap-2"><Icons.Activity/> 國家運作</h3>
+                                                        <button onClick={nextTurn} className="w-full py-4 bg-amber-600 hover:bg-amber-500 text-white text-xl font-bold rounded-lg shadow-lg flex items-center justify-center gap-3 transition-all hover:scale-105"><Icons.Play className="fill-current" /> 進入下一天</button>
+                                                    </div>
+                                                    <div className="bg-slate-800/80 p-6 rounded-xl border border-slate-600">
+                                                        <h3 className="text-xl font-bold text-green-400 mb-4 flex items-center gap-2"><Icons.Banknote/> 財政政策</h3>
+                                                        <div className="mb-4">
+                                                            <div className="flex justify-between text-sm mb-2"><span>每日徵稅額</span><span className="font-bold text-green-400">${stats.taxRevenue}</span></div>
+                                                            <input type="range" min="0" max="700" value={stats.taxRevenue} onChange={(e) => setStats({...stats, taxRevenue: parseInt(e.target.value)})} className="w-full h-2 bg-slate-600 rounded-lg appearance-none cursor-pointer accent-green-500" />
+                                                        </div>
+                                                        <div className="space-y-2 text-xs bg-slate-900 p-3 rounded border border-slate-700">
+                                                            <div className="flex items-center gap-2"><Icons.Scale size={14} className="text-slate-400"/><span>預期影響：</span></div>
+                                                            {stats.taxRevenue > 600 ? (<div className="text-red-400 flex items-center gap-1"><Icons.AlertTriangle size={12}/> 支持度 -2 /天 (危險!)</div>) : (<div className="text-slate-500">支持度無變化</div>)}
+                                                            {stats.taxRevenue > 500 ? (<div className="text-orange-400 flex items-center gap-1"><Icons.Users size={12}/> 人口 -7 /天 (外移)</div>) : (<div className="text-slate-500">人口無負面影響</div>)}
+                                                            {stats.taxRevenue <= 500 && (<div className="text-green-500">政策溫和，民眾滿意。</div>)}
+                                                        </div>
+                                                        <div className="mt-4 pt-4 border-t border-slate-700">
+                                                            <h4 className="text-sm font-bold text-amber-400 mb-2 flex items-center gap-2"><Icons.Droplet size={14}/> 能源交易 (1:1)</h4>
+                                                            <div className="flex gap-2">
+                                                                <input type="number" min="0" value={oilTradeAmount} onChange={(e) => setOilTradeAmount(Math.max(0, parseInt(e.target.value) || 0))} className="w-20 bg-slate-900 border border-slate-600 rounded px-2 text-sm text-white" />
+                                                                <button onClick={buyOil} className="flex-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold py-1 px-2 rounded">購買石油</button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="bg-slate-800/80 p-6 rounded-xl border border-slate-600 flex flex-col h-full">
+                                                    <h3 className="text-xl font-bold text-blue-400 mb-4 flex items-center gap-2"><Icons.Building2/> 內政建設</h3>
+                                                    <div className="space-y-3 flex-1 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-slate-600">
+                                                        {DOMESTIC_POLICIES.map(policy => (
+                                                            <button key={policy.id} onClick={() => handlePolicy(policy)} className="w-full p-3 bg-slate-900 hover:bg-slate-700 border border-slate-700 rounded-lg text-left transition-colors group">
+                                                                <div className="flex justify-between items-start mb-1">
+                                                                    <div className="flex items-center gap-2 font-bold text-white group-hover:text-blue-300"><policy.icon size={20} />{policy.name}</div>
+                                                                    <span className="text-xs bg-slate-800 px-2 py-1 rounded text-green-400 font-mono">${policy.cost}</span>
+                                                                </div>
+                                                                <div className="text-xs text-slate-400 mb-2">{policy.desc}</div>
+                                                                <div className="flex gap-2 text-[10px]">
+                                                                    {policy.effect.gdp && <span className="bg-green-900/50 text-green-300 px-1 rounded">GDP +{policy.effect.gdp}</span>}
+                                                                    {policy.effect.stability && <span className="bg-blue-900/50 text-blue-300 px-1 rounded">穩定 +{policy.effect.stability}</span>}
+                                                                    {policy.effect.support && <span className="bg-amber-900/50 text-amber-300 px-1 rounded">支持 +{policy.effect.support}</span>}
+                                                                </div>
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                </div>
+
+                                                <div className="bg-slate-800/80 p-6 rounded-xl border border-slate-600 flex flex-col h-full">
+                                                    <h3 className="text-xl font-bold text-red-400 mb-4 flex items-center gap-2"><Icons.ShoppingCart/> 擴充軍備</h3>
+                                                    <div className="space-y-2 h-auto max-h-96 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-slate-600 flex-1">
+                                                        {Object.entries(MILITARY_UNITS).map(([key, unit]) => (
+                                                            <div key={key} className="flex items-center justify-between bg-slate-900 p-3 rounded border border-slate-700">
+                                                                <div className="flex items-center gap-3">
+                                                                    <span className="text-3xl">{unit.icon}</span>
+                                                                    <div><div className="text-sm font-bold text-white">{unit.name}</div><div className="text-xs text-slate-400">庫存: {myUnits[key]}</div></div>
+                                                                </div>
+                                                                <button onClick={() => buyUnit(key)} className="px-4 py-2 bg-slate-700 hover:bg-green-600 text-white text-sm rounded transition-colors font-mono">${unit.cost}</button>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {viewMode === 'DIPLOMACY' && (
+                                <div className="absolute inset-0 bg-[#1e3a8a] flex items-center justify-center p-4 group">
+                                    <div className="relative inline-block shadow-2xl">
+                                        <img ref={mapImageRef} src={mapError ? FALLBACK_MAP_URL : UPLOADED_MAP_FILENAME} onLoad={updateOverlay} alt="Diplomacy Map" className="block max-w-full max-h-[85vh] w-auto h-auto object-contain select-none mix-blend-multiply" style={{ opacity: 0.9, filter: 'contrast(1.2)' }} />
+                                        <div className="absolute inset-0 w-full h-full" style={overlayStyle}>
+                                            {countries.map(country => {
+                                                if (country.id === selectedCountry.id) return null;
+                                                return (
+                                                    <button key={country.id} onClick={() => { setDiplomacyTarget(country); checkWarTrigger(country.id); }} style={{ top: `${country.y}%`, left: `${country.x}%` }} className="absolute transform -translate-x-1/2 -translate-y-1/2 group/pin z-20 focus:outline-none">
+                                                        <div className="relative">
+                                                            <div className={`w-4 h-4 rounded-full border-2 border-white shadow-lg transition-all duration-300 ${getRelationStatus(relationships[country.id]).level === 'war' ? 'bg-red-600 animate-pulse' : 'bg-yellow-400 group-hover/pin:bg-white group-hover/pin:scale-125'}`}></div>
+                                                            {embassies[country.id] && <div className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs bg-blue-600 px-1 rounded text-white flex items-center scale-75 whitespace-nowrap"><Icons.Building2 size={10} className="mr-1" /> 大使館</div>}
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                    
+                                    {diplomacyTarget && (
+                                        <div className="fixed inset-0 z-50 bg-slate-900/95 flex flex-col items-center justify-center p-4 backdrop-blur-md animate-in fade-in zoom-in duration-300">
+                                            <div className="max-w-4xl w-full bg-slate-800 rounded-2xl border border-slate-700 shadow-2xl flex flex-col md:flex-row max-h-[90vh] overflow-hidden">
+                                                <div className="md:w-1/3 bg-slate-900 p-8 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-700 relative overflow-y-auto">
+                                                    <button onClick={() => setDiplomacyTarget(null)} className="absolute top-4 left-4 text-slate-400 hover:text-white flex items-center gap-2"><Icons.ArrowLeft /> 返回</button>
+                                                    <div className="text-8xl mb-4 animate-bounce">{diplomacyTarget.flag}</div>
+                                                    <h2 className="text-4xl font-bold text-white mb-2">{diplomacyTarget.name}</h2>
+                                                    <div className="flex items-center text-slate-400 mb-6"><Icons.MapPin size={16} className="mr-1" /> 首都：{diplomacyTarget.capital}</div>
+                                                    <p className="text-slate-400 italic mb-4 text-center text-sm">{diplomacyTarget.desc}</p>
+                                                    <div className="w-full space-y-3">
+                                                        <div className="bg-slate-800 p-3 rounded flex justify-between items-center border border-slate-700"><span className="text-slate-400">人口</span><span className="font-mono font-bold text-white">{(diplomacyTarget.population / 1000000).toFixed(1)}M</span></div>
+                                                        <div className="bg-slate-800 p-3 rounded flex justify-between items-center border border-slate-700"><span className="text-slate-400">軍事力量</span><span className="font-mono font-bold flex items-center gap-1 text-red-400"><Icons.Sword size={16} /> {getMilitaryPowerValue(diplomacyTarget.units).toLocaleString()}</span></div>
+                                                    </div>
+                                                </div>
+                                                <div className="md:w-2/3 p-8 flex flex-col overflow-y-auto">
+                                                    <h3 className="text-xl font-bold text-slate-300 mb-6 flex items-center gap-2"><Icons.Globe /> 外交事務處理</h3>
+                                                    <div className="bg-slate-700/30 p-6 rounded-xl border border-slate-600 mb-6 shrink-0">
+                                                        <div className="flex justify-between items-end mb-2"><span className="text-slate-400 text-sm">雙邊關係現況</span><span className={`text-2xl font-bold ${getRelationStatus(relationships[diplomacyTarget.id]).color}`}>{getRelationStatus(relationships[diplomacyTarget.id]).text} ({relationships[diplomacyTarget.id]})</span></div>
+                                                        <div className="w-full bg-slate-900 h-4 rounded-full overflow-hidden border border-slate-600"><div className={`h-full transition-all duration-500 relative ${relationships[diplomacyTarget.id] < 20 ? 'bg-red-600' : relationships[diplomacyTarget.id] < 50 ? 'bg-orange-500' : relationships[diplomacyTarget.id] < 80 ? 'bg-yellow-400' : 'bg-green-500'}`} style={{ width: `${Math.max(5, relationships[diplomacyTarget.id])}%` }}><div className="absolute inset-0 bg-white/20 animate-pulse"></div></div></div>
+                                                        <div className="mt-3 flex justify-between items-center">
+                                                            <span className="text-slate-400 text-xs">軍事同盟狀態：{alliances[diplomacyTarget.id] ? <span className="text-green-400 font-bold">已結盟</span> : <span className="text-slate-500">未結盟</span>}</span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="grid grid-cols-2 gap-4 pb-4">
+                                                        <button onClick={() => improveRelations(diplomacyTarget.id)} disabled={relationships[diplomacyTarget.id] >= 99 || stats.gdp < 1000} className="p-4 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl font-bold flex flex-col items-center justify-center gap-2 transition-all hover:scale-105"><Icons.Handshake size={28} /><span>改善關係</span><span className="text-xs opacity-70">-$1,000 | +3 關係</span></button>
+                                                        {!embassies[diplomacyTarget.id] ? (
+                                                            <button onClick={() => buildEmbassy(diplomacyTarget.id)} disabled={stats.gdp < 5000} className="p-4 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl font-bold flex flex-col items-center justify-center gap-2 transition-all hover:scale-105"><Icons.Building2 size={28} /><span>建設大使館</span><span className="text-xs opacity-70">-$5,000 | 建立駐外機構</span></button>
+                                                        ) : (
+                                                            <button onClick={() => destroyEmbassy(diplomacyTarget.id)} className="p-4 bg-orange-600 hover:bg-orange-500 text-white rounded-xl font-bold flex flex-col items-center justify-center gap-2 transition-all hover:scale-105"><Icons.Building2 size={28} className="line-through" /><span>摧毀大使館</span><span className="text-xs opacity-70">撤除駐外機構</span></button>
+                                                        )}
+                                                        {!alliances[diplomacyTarget.id] ? (
+                                                            <button onClick={() => formAlliance(diplomacyTarget.id)} disabled={!embassies[diplomacyTarget.id]} className="col-span-2 p-4 bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl font-bold flex items-center justify-center gap-3 transition-all hover:scale-105 border-2 border-indigo-400">
+                                                                <Icons.Crown size={28} />
+                                                                <div className="text-left">
+                                                                    <div className="text-lg">建立軍事同盟</div>
+                                                                    <div className="text-xs opacity-80">需有大使館 & 實力相當</div>
+                                                                </div>
+                                                            </button>
+                                                        ) : (
+                                                            <div className="col-span-2 p-4 bg-slate-700 text-green-400 rounded-xl font-bold flex items-center justify-center gap-3 border-2 border-green-500">
+                                                                <Icons.CheckCircle size={28} />
+                                                                <span>已建立軍事同盟關係</span>
+                                                            </div>
+                                                        )}
+                                                        <button onClick={() => startAttackPlanning(diplomacyTarget.id)} className="col-span-2 p-4 bg-red-700 hover:bg-red-600 text-white rounded-xl font-bold flex items-center justify-center gap-3 transition-all hover:scale-105 border-2 border-red-500"><Icons.Flame size={28} /><div className="text-left"><div className="text-lg">發動軍事攻擊 (宣戰)</div><div className="text-xs opacity-70">關係歸零 | -$50,000 | -10 穩定度</div></div></button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                    {currentEvent && <EventModal event={currentEvent} onOptionSelect={handleEventOption} />}
+                    {warResult && <WarResultModal result={warResult} onConfirm={handleWarChoice} />}
+                    {showDeployment && deployTargetCountry && (
+                        <DeploymentModal 
+                            target={deployTargetCountry} 
+                            myUnits={myUnits}
+                            currentGdp={stats.gdp}
+                            currentOil={stats.oil}
+                            onConfirm={executeAttack} 
+                            onCancel={() => setShowDeployment(false)} 
+                        />
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
